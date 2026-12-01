@@ -313,6 +313,11 @@ function errorBox(e, retry) {
 }
 function emptyBox(msg) { return el("p", { class: "empty" }, msg); }
 
+function driverTag(num) {
+  const d = drv(num);
+  return el("div", { class: "drv", style: `--c:${d.color}` }, el("span", { class: "bar", style: "height:18px" }), el("b", { title: d.name }, d.acr));
+}
+
 function driverCell(num, sub) {
   const d = drv(num);
   return el("div", { class: "drv", style: `--c:${d.color}` }, el("span", { class: "bar" }),
@@ -409,7 +414,7 @@ async function renderResults(token) {
 
 async function renderPace(token) {
   const s = state.session;
-  const [laps, order, pits] = await Promise.all([sf1("laps"), orderedDrivers(), isRace(s) ? sf1("pit").catch(() => []) : []]);
+  const [laps, order, pits, stints] = await Promise.all([sf1("laps"), orderedDrivers(), isRace(s) ? sf1("pit").catch(() => []) : [], sf1("stints").catch(() => [])]);
   if (token !== state.renderToken) return;
   if (!laps.length) { view.replaceChildren(emptyBox("No lap times for this session yet.")); return; }
 
@@ -440,30 +445,84 @@ async function renderPace(token) {
     seenTeam.add(d.team);
   }
 
-  // summary table: best, typical (median of clean laps), best sectors
-  const rows = order.map((n) => {
+  // per-driver statistics on clean laps
+  const compoundOn = (n, lap) => {
+    const st = stints.find((x) => x.driver_number === n && x.lap_start <= lap && (x.lap_end ?? Infinity) >= lap);
+    return st?.compound ? st.compound.toUpperCase() : null;
+  };
+  const stats = order.map((n) => {
     const mine = laps.filter((l) => l.driver_number === n);
     const clean = mine.filter(isClean).map((l) => l.lap_duration);
-    const bestLap = Math.min(...mine.filter((l) => l.lap_duration).map((l) => l.lap_duration));
-    const sec = (k) => Math.min(...mine.map((l) => l[k]).filter(Boolean));
-    return { n, bestLap, med: median(clean), s1: sec("duration_sector_1"), s2: sec("duration_sector_2"), s3: sec("duration_sector_3") };
-  }).filter((r) => isFinite(r.bestLap)).sort((a, b) => a.bestLap - b.bestLap);
-  const minOf = (k) => Math.min(...rows.map((r) => r[k]).filter(isFinite));
-  const mins = { bestLap: minOf("bestLap"), s1: minOf("s1"), s2: minOf("s2"), s3: minOf("s3"), med: minOf("med") };
-  const cell = (r, k) => el("td", { class: `num mono${r[k] === mins[k] ? " fastest" : ""}` }, isFinite(r[k]) ? (k === "bestLap" || k === "med" ? fmtLap(r[k]) : r[k].toFixed(3)) : "–");
-  const table = el("table", {},
-    el("thead", {}, el("tr", {}, ["Driver", "Best", "Typical", "S1", "S2", "S3"].map((h, i) => el("th", { class: i ? "num" : null }, h)))),
-    el("tbody", {}, rows.map((r) => el("tr", {}, el("td", {}, driverCell(r.n)), cell(r, "bestLap"), cell(r, "med"), cell(r, "s1"), cell(r, "s2"), cell(r, "s3")))));
-  const theo = mins.s1 + mins.s2 + mins.s3;
+    const timed = mine.filter((l) => l.lap_duration);
+    const fl = timed.length ? timed.reduce((a, b) => (b.lap_duration < a.lap_duration ? b : a)) : null;
+    const mean = clean.length ? clean.reduce((a, b) => a + b, 0) / clean.length : NaN;
+    const sd = clean.length > 1 ? Math.sqrt(clean.reduce((a, b) => a + (b - mean) ** 2, 0) / (clean.length - 1)) : NaN;
+    return { n, clean, med: median(clean), mean, sd, fl, tyre: fl ? compoundOn(n, fl.lap_number) : null };
+  });
+  const paced = stats.filter((r) => r.clean.length).sort((a, b) => a.med - b.med);
+  const bestMed = paced[0]?.med;
+  const minSd = Math.min(...paced.map((r) => r.sd).filter(isFinite));
+
+  // 1) consistency box plot for the selected drivers, fastest median first
+  const boxChart = el("div", { class: "chart" });
+  const boxRows = paced.filter((r) => ui.sel.has(r.n));
+  const boxTraces = boxRows.map((r) => {
+    const d = drv(r.n);
+    return {
+      type: "box", y: r.clean, name: d.acr, boxmean: "sd", boxpoints: "outliers",
+      marker: { color: d.color, size: 4 }, line: { color: d.color, width: 1.5 }, fillcolor: `${d.color}40`,
+      hoverinfo: "y", whiskerwidth: 0.6,
+    };
+  });
+
+  // 2) pace statistics table, every driver with clean laps
+  const fmtS = (v, signed) => (isFinite(v) ? `${signed && v > 0 ? "+" : ""}${v.toFixed(3)}` : "–");
+  const statTable = el("table", { class: "compact" },
+    el("thead", {}, el("tr", {}, ["Driver", "Median", "Mean", "σ", "Gap", "Laps"].map((h, i) => el("th", { class: i ? "num" : null, style: h === "σ" ? "text-transform:none;font-size:13px" : null }, h)))),
+    el("tbody", {}, paced.map((r, i) => el("tr", {},
+      el("td", {}, driverTag(r.n)),
+      el("td", { class: `num mono${i === 0 ? " fastest" : ""}` }, fmtLap(r.med)),
+      el("td", { class: "num mono" }, fmtLap(r.mean)),
+      el("td", { class: `num mono${r.sd === minSd ? " fastest" : ""}` }, fmtS(r.sd)),
+      el("td", { class: "num mono" }, i === 0 ? "" : fmtS(r.med - bestMed, true)),
+      el("td", { class: "num" }, r.clean.length)))));
+
+  // 3) fastest lap per driver, with lap number, tyre and sectors
+  const fast = stats.filter((r) => r.fl).sort((a, b) => a.fl.lap_duration - b.fl.lap_duration);
+  const best = (k) => Math.min(...fast.map((r) => r.fl[k]).filter(Boolean));
+  const bS = { s1: best("duration_sector_1"), s2: best("duration_sector_2"), s3: best("duration_sector_3") };
+  const secCell = (v, b) => el("td", { class: `num mono${v && v === b ? " fastest" : ""}` }, v ? v.toFixed(3) : "–");
+  const tyreCell = (c) => (c ? el("span", { class: "tyre", style: `--c:${COMPOUND[c] || "#888"}`, title: c[0] + c.slice(1).toLowerCase() }, c[0]) : "–");
+  const fastTable = el("table", { class: "compact" },
+    el("thead", {}, el("tr", {}, ["Driver", "Time", "Lap", "Tyre", "S1", "S2", "S3"].map((h, i) => el("th", { class: i && i !== 3 ? "num" : null }, h)))),
+    el("tbody", {}, fast.map((r, i) => el("tr", {},
+      el("td", {}, driverTag(r.n)),
+      el("td", { class: `num mono${i === 0 ? " fastest" : ""}` }, fmtLap(r.fl.lap_duration)),
+      el("td", { class: "num" }, r.fl.lap_number),
+      el("td", {}, tyreCell(r.tyre)),
+      secCell(r.fl.duration_sector_1, bS.s1), secCell(r.fl.duration_sector_2, bS.s2), secCell(r.fl.duration_sector_3, bS.s3)))));
+  const allBestSec = (k) => Math.min(...laps.map((l) => l[k]).filter(Boolean));
+  const theo = allBestSec("duration_sector_1") + allBestSec("duration_sector_2") + allBestSec("duration_sector_3");
 
   view.replaceChildren(
     controls,
     el("div", { class: "card" }, chart),
-    el("h2", { class: "section" }, "Lap summary"),
-    el("p", { class: "sub" }, `Typical = median clean lap. Purple = session best. Best sectors combined: ${fmtLap(theo)}.`),
-    el("div", { class: "card flush" }, el("div", { class: "table-wrap" }, table)),
+    el("h2", { class: "section" }, "Pace consistency"),
+    el("p", { class: "sub" }, "Clean laps of the selected drivers, fastest median first. Box = middle half of laps, line = median, dashed = mean ± σ."),
+    boxRows.length ? el("div", { class: "card" }, boxChart) : emptyBox("Select drivers with clean laps to compare their spread."),
+    el("h2", { class: "section" }, "Pace statistics"),
+    el("p", { class: "sub" }, "All drivers, clean laps only. σ = standard deviation (lower is more consistent). Gap = median behind the quickest median."),
+    el("div", { class: "card flush" }, el("div", { class: "table-wrap" }, statTable)),
+    el("h2", { class: "section" }, "Fastest lap per driver"),
+    el("p", { class: "sub" }, `Purple = session best. Best sectors combined: ${fmtLap(theo)}.`),
+    el("div", { class: "card flush" }, el("div", { class: "table-wrap" }, fastTable)),
   );
   plot(chart, traces, baseLayout({ xaxis: { title: { text: "Lap" } }, yaxis: { title: { text: "Lap time (s)" } }, hovermode: "closest" }));
+  if (boxRows.length) {
+    plot(boxChart, boxTraces, baseLayout({
+      hovermode: "closest", xaxis: { tickfont: { family: css("--mono"), size: 11, color: css("--muted") } }, yaxis: { title: { text: "Lap time (s)" } },
+    }));
+  }
 }
 
 /* ------------------------------------------------------------------ tab: telemetry */

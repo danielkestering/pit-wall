@@ -171,3 +171,11 @@ td.pos { font: 700 15px var(--mono); width: 2.2em; }
 .session-chips button { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 8px 14px; font-weight: 600; font-size: 14px; cursor: pointer; }
 .session-chips button:disabled { opacity: .45; cursor: default; }
 .session-chips button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+
+/* narrow statistics tables that must fit a phone without sideways scrolling */
+table.compact { font-size: 12px; }
+table.compact th { padding: 8px 4px; font-size: 10px; }
+table.compact td { padding: 8px 4px; }
+table.compact th:first-child, table.compact td:first-child { padding-left: 10px; }
+table.compact th:last-child, table.compact td:last-child { padding-right: 10px; }
+.tyre { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; border: 3px solid var(--c); font: 700 10px var(--mono); }

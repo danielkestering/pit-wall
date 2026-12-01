@@ -14,7 +14,7 @@ Finished sessions are cached on the phone, so pages you have opened load again o
 | Tab | Desktop page it replaces |
 |---|---|
 | Results | Session Results (race, sprint, qualifying Q1–Q3, practice) |
-| Pace | Lap Times (lap chart, best/typical laps, best sectors) |
+| Pace | Lap Times (lap chart, pace-consistency box plot, pace statistics, fastest lap per driver with tyre and sectors) |
 | Telemetry | Telemetry Comparison + Track Map (speed, throttle, brake, gear, RPM, delta; map coloured by speed/gear/throttle) |
 | Strategy | Tyre Strategy + Race Position + pit stops |
 | Race info | Weather & Race Control |

@@ -1,6 +1,6 @@
 /* Offline shell for Pit Wall. Data responses are cached by app.js itself (finished sessions only). */
-const SHELL = "pitwall-shell-v1";
-const FILES = ["./", "index.html", "styles.css", "app.js", "vendor/plotly-basic.min.js", "manifest.webmanifest",
+const SHELL = "pitwall-shell-v2";
+const FILES = ["./", "index.html", "styles.css", "app.js", "vendor/plotly-cartesian.min.js", "manifest.webmanifest",
   "icons/apple-touch-icon.png", "icons/icon-192.png", "icons/icon-512.png"];
 
 self.addEventListener("install", (e) => {
