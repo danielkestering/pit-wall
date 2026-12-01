@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pit Wall</title>
+<meta name="description" content="F1 results, lap times, telemetry and strategy, on your phone.">
+<meta name="theme-color" content="#14161b" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f3f2ee" media="(prefers-color-scheme: light)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Pit Wall">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <button id="session-btn" class="session-btn" type="button" aria-haspopup="dialog">
+    <span class="session-eyebrow" id="session-eyebrow">Loading calendar…</span>
+    <span class="session-title" id="session-title">Pit Wall</span>
+    <span class="chev" aria-hidden="true">▾</span>
+  </button>
+</header>
+
+<main id="view" class="view" aria-live="polite"></main>
+
+<nav class="tabbar" aria-label="Sections">
+  <a href="#results" data-tab="results"><svg viewBox="0 0 24 24"><path d="M5 3v18M5 4h12l-2.5 4L17 12H5"/></svg><span>Results</span></a>
+  <a href="#pace" data-tab="pace"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 13l4-4M10 2h4"/></svg><span>Pace</span></a>
+  <a href="#telemetry" data-tab="telemetry"><svg viewBox="0 0 24 24"><path d="M3 17l4-6 4 3 5-8 5 6"/></svg><span>Telemetry</span></a>
+  <a href="#strategy" data-tab="strategy"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg><span>Strategy</span></a>
+  <a href="#info" data-tab="info"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span>Race info</span></a>
+  <a href="#standings" data-tab="standings"><svg viewBox="0 0 24 24"><path d="M7 21h10M12 17v4M6 4h12v4a6 6 0 0 1-12 0z"/></svg><span>Standings</span></a>
+</nav>
+
+<dialog id="picker" class="sheet">
+  <form method="dialog" class="sheet-inner" id="picker-form">
+    <div class="sheet-head">
+      <h2>Choose a session</h2>
+      <button value="cancel" class="ghost" type="submit">Close</button>
+    </div>
+    <label class="field">Season
+      <select id="pick-year"></select>
+    </label>
+    <div class="meeting-list" id="pick-meetings" role="listbox" aria-label="Grand Prix"></div>
+    <div class="session-chips" id="pick-sessions"></div>
+  </form>
+</dialog>
+
+<script src="vendor/plotly-basic.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
